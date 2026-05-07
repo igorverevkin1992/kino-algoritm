@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-from pathlib import Path
 
 import pytest
 
@@ -11,10 +10,16 @@ os.environ.setdefault("GEMINI_API_KEY", "test")
 os.environ.setdefault("ANTHROPIC_API_KEY", "test")
 os.environ.setdefault("MONGODB_URI", "mongodb://localhost:27017")
 os.environ.setdefault("KINO_PROJECTS_ROOT", "./.tmp_projects")
-os.environ.setdefault(
-    "KINO_STYLE_GUIDE",
-    str((Path(__file__).parent.parent / "templates" / "style_guide.yaml").resolve()),
-)
+# Leave KINO_STYLE_GUIDE unset — the package-bundled style_guide.yaml is used.
+
+
+@pytest.fixture(autouse=True)
+def _reset_settings_cache():
+    """Prevent cross-test pollution of the lru_cache'd Settings singleton."""
+    from kino_constructor.config import get_settings
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

@@ -7,10 +7,18 @@ Per TZ §3.2:
 """
 from __future__ import annotations
 
+from pydantic import BaseModel, Field
+
 from kino_constructor.agents._llm import prompter_llm
 from kino_constructor.agents._style import load_style_guide, style_guide_summary
 from kino_constructor.graph.state import PromptBlock, Scene, ScriptSchema
 from kino_constructor.memory.prompt_library import load_few_shot_examples
+
+
+class PromptBatch(BaseModel):
+    """Container for `with_structured_output` — Anthropic/Google APIs require
+    a single BaseModel, not `list[BaseModel]`."""
+    blocks: list[PromptBlock] = Field(default_factory=list)
 
 SYSTEM_PROMPT = """\
 You are the PROMPTER agent in KINO-CONSTRUCTOR.
@@ -24,7 +32,7 @@ YOUR JOB
 - Skip scenes with visual_type == "aroll" (those are filmed, not generated).
 
 OUTPUT
-Return ONLY a JSON array (no preamble) of objects matching:
+Return ONLY a JSON object {"blocks": [...]} where each entry matches:
 {
   "scene_id": str,
   "visual_type": "still"|"clip"|"cutaway"|"title_card",
@@ -54,22 +62,26 @@ def _few_shot_block(visual_type: str) -> str:
     return "\n".join(lines)
 
 
-def _user_prompt(script: ScriptSchema) -> str:
+def _user_prompt(visual_scenes: list[Scene]) -> str:
     sg = load_style_guide()
     forbidden = ", ".join(sg["vocabulary"]["negative"])
-    visual_scenes = [s for s in script.scenes if s.visual_type != "aroll"]
     scene_block = "\n".join(
         f"- {s.scene_id} [{s.visual_type}] ({s.duration_seconds}s): {s.visual_intent}"
         for s in visual_scenes
     )
-    # use representative type for few-shot lookup
-    sample_type = visual_scenes[0].visual_type if visual_scenes else "still"
+    # Pull few-shot examples for every distinct visual_type in the script,
+    # not just the first one — keeps the in-context exemplars diverse.
+    distinct_types = {s.visual_type for s in visual_scenes}
+    few_shot_blocks = "\n\n".join(
+        block for vt in sorted(distinct_types)
+        if (block := _few_shot_block(vt))
+    )
     return (
         f"{style_guide_summary()}\n\n"
         f"FORBIDDEN (must appear in every negative): {forbidden}\n\n"
         f"SCENES TO PROMPT:\n{scene_block}\n\n"
-        f"{_few_shot_block(sample_type)}\n\n"
-        f"Produce a JSON array of prompt blocks now."
+        f"{few_shot_blocks}\n\n"
+        f"Produce a JSON object {{\"blocks\": [...]}} with one entry per scene."
     )
 
 
@@ -81,18 +93,22 @@ def _ensure_negative_terms(text: str, required: list[str]) -> str:
 
 
 def run_prompter(script: ScriptSchema) -> list[PromptBlock]:
+    visual_scenes = [s for s in script.scenes if s.visual_type != "aroll"]
+    if not visual_scenes:
+        return []
+
     sg = load_style_guide()
     required_neg = sg["vocabulary"]["negative"]
 
     llm = prompter_llm()
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": _user_prompt(script)},
+        {"role": "user", "content": _user_prompt(visual_scenes)},
     ]
-    structured = llm.with_structured_output(
-        list[PromptBlock], method="json_mode"  # type: ignore[arg-type]
-    )
-    blocks: list[PromptBlock] = structured.invoke(messages)
+    # Wrap list in PromptBatch container — providers require a single class.
+    structured = llm.with_structured_output(PromptBatch)
+    batch: PromptBatch = structured.invoke(messages)
+    blocks = batch.blocks
 
     # Defensive: ensure forbidden vocabulary always appears in `negative`.
     for b in blocks:

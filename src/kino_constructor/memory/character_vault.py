@@ -22,7 +22,7 @@ def upsert_character(
                 "tags": tags or [],
                 "updated_at": datetime.utcnow(),
             },
-            "$setOnInsert": {"created_at": datetime.utcnow(), "use_count": 0},
+            "$setOnInsert": {"created_at": datetime.utcnow()},
         },
         upsert=True,
     )
@@ -34,10 +34,6 @@ def find_character(name: str) -> dict[str, Any] | None:
 
 def search_by_tag(tag: str) -> list[dict[str, Any]]:
     return list(character_vault().find({"tags": tag}))
-
-
-def record_use(name: str) -> None:
-    character_vault().update_one({"name": name}, {"$inc": {"use_count": 1}})
 
 
 def list_all() -> list[dict[str, Any]]:

@@ -8,6 +8,7 @@ Per TZ §3.4:
 from __future__ import annotations
 
 from datetime import datetime
+from importlib.resources import as_file, files
 from pathlib import Path
 
 from kino_constructor.config import get_settings
@@ -22,7 +23,15 @@ from kino_constructor.tools.resolve_bridge import (
     total_duration,
 )
 
-TEMPLATE_PATH = Path(__file__).parent.parent.parent.parent / "templates" / "davinci_assemble.py.tmpl"
+
+def _template_path() -> Path:
+    """Resolve the bundled DaVinci template via importlib.resources.
+
+    Materialises to a real path (templates may live inside a zipfile when
+    installed from a wheel)."""
+    resource = files("kino_constructor.templates").joinpath("davinci_assemble.py.tmpl")
+    with as_file(resource) as concrete:
+        return Path(concrete)
 
 
 def run_assembler(
@@ -52,7 +61,7 @@ def run_assembler(
             ordered_names.append(Path(e.renamed_path).name)
 
     davinci_script_path = render_davinci_script(
-        template_path=TEMPLATE_PATH,
+        template_path=_template_path(),
         episode_id=episode_id,
         project_name=f"kino-{episode_id[:8]}",
         timeline_name=script.title,

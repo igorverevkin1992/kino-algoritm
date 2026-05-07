@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from importlib.resources import files
+from pathlib import Path
 from typing import Any
 
 import yaml
@@ -11,9 +13,16 @@ from kino_constructor.config import get_settings
 
 @lru_cache(maxsize=1)
 def load_style_guide() -> dict[str, Any]:
-    path = get_settings().style_guide_path
-    with path.open("r", encoding="utf-8") as f:
-        return yaml.safe_load(f)
+    """Load style_guide.yaml from env override path, or fall back to the
+    package-bundled copy in `kino_constructor/templates/`."""
+    override = get_settings().style_guide_path
+    if override and Path(override).exists():
+        text = Path(override).read_text(encoding="utf-8")
+    else:
+        text = files("kino_constructor.templates").joinpath(
+            "style_guide.yaml"
+        ).read_text(encoding="utf-8")
+    return yaml.safe_load(text)
 
 
 def style_guide_summary() -> str:

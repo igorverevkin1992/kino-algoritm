@@ -32,7 +32,8 @@ class Settings:
 
     # Paths
     projects_root: Path
-    style_guide_path: Path
+    # None means: use the package-bundled style_guide.yaml.
+    style_guide_path: Path | None
 
     # Monitoring
     langsmith_api_key: str | None
@@ -65,7 +66,7 @@ def get_settings() -> Settings:
         mongodb_db=_env("MONGODB_DB", "kino_constructor"),
         checkpoint_ttl_days=int(_env("KINO_CHECKPOINT_TTL_DAYS", "180")),
         projects_root=Path(_env("KINO_PROJECTS_ROOT", "./projects")).resolve(),
-        style_guide_path=Path(_env("KINO_STYLE_GUIDE", "./templates/style_guide.yaml")).resolve(),
+        style_guide_path=(Path(p).resolve() if (p := os.getenv("KINO_STYLE_GUIDE")) else None),
         langsmith_api_key=os.getenv("LANGSMITH_API_KEY") or None,
         langsmith_project=_env("LANGSMITH_PROJECT", "kino-constructor"),
         langchain_tracing_v2=_env("LANGCHAIN_TRACING_V2", "false").lower() == "true",

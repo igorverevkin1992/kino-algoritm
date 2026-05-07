@@ -25,10 +25,17 @@ from kino_constructor.graph.state import GraphState, Phase, new_state
 from kino_constructor.memory.checkpointer import checkpointer
 from kino_constructor.memory.mongo import ensure_indexes, episodes
 from kino_constructor.memory.prompt_library import save_prompt_outcome
+from kino_constructor.observability import init_observability
 from kino_constructor.persistence import load_disk_overrides, write_artefacts
 
 app = typer.Typer(help="KINO-CONSTRUCTOR v2.0 — assistant for video-essay production.")
 console = Console()
+
+
+@app.callback()
+def _bootstrap() -> None:
+    """Run before every command — sets up logging + optional LangSmith."""
+    init_observability()
 
 
 def _config(thread_id: str) -> dict[str, Any]:
@@ -198,7 +205,8 @@ def seo_cmd(
         graph = build_graph(cp)
         state = _get_state(graph, episode_id)
         if state.script is None:
-            raise typer.Exit("No script for this episode yet.")
+            console.print("[red]Error:[/red] No script for this episode yet.")
+            raise typer.Exit(code=1)
         package = run_seo(state.script)
         graph.update_state(cfg, {"seo_package": package})
         state = _get_state(graph, episode_id)
@@ -249,7 +257,10 @@ def feedback_cmd(
         state = _get_state(graph, episode_id)
         block = next((p for p in state.prompts if p.prompt_id == prompt_id), None)
         if block is None:
-            raise typer.Exit(f"prompt_id {prompt_id} not found in episode {episode_id}")
+            console.print(
+                f"[red]Error:[/red] prompt_id {prompt_id} not found in episode {episode_id}"
+            )
+            raise typer.Exit(code=1)
         save_prompt_outcome(
             episode_id=episode_id,
             block=block,

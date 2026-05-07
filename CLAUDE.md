@@ -99,8 +99,8 @@ src/kino_constructor/
 │   ├── file_organizer.py     # ffprobe, переименование
 │   └── resolve_bridge.py     # FCPXML + DaVinci API
 └── memory/
-    ├── mongo.py              # Подключение и колл-факт.
-    ├── checkpointer.py       # MongoDBSaver wrapper
+    ├── mongo.py              # Подключение и фабрика коллекций
+    ├── checkpointer.py       # MongoDBSaver wrapper для LangGraph
     ├── character_vault.py
     └── prompt_library.py
 templates/

@@ -47,8 +47,9 @@ def organizer_llm():
     return anthropic_client(get_settings().organizer_model)
 
 
-def assembler_llm():
-    return anthropic_client(get_settings().assembler_model, temperature=0.2)
+# Note: Assembler is fully deterministic (FCPXML + script template) — no LLM
+# call. The `ASSEMBLER_MODEL` env var is reserved for a future variant that
+# generates an editorial-notes block.
 
 
 def seo_llm():

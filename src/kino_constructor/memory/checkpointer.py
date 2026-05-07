@@ -20,8 +20,10 @@ def checkpointer() -> Iterator["BaseCheckpointSaver"]:
     from langgraph.checkpoint.mongodb import MongoDBSaver  # type: ignore[import-not-found]
 
     settings = get_settings()
+    ttl_seconds = settings.checkpoint_ttl_days * 86400
     with MongoDBSaver.from_conn_string(
         settings.mongodb_uri,
         db_name=settings.mongodb_db,
+        ttl=ttl_seconds,
     ) as saver:
         yield saver

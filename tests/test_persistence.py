@@ -9,9 +9,7 @@ from kino_constructor.graph.state import new_state
 
 def test_write_and_load_overrides(tmp_path, sample_script, monkeypatch):
     monkeypatch.setenv("KINO_PROJECTS_ROOT", str(tmp_path))
-    from kino_constructor.config import get_settings
-    get_settings.cache_clear()  # type: ignore[attr-defined]
-
+    # autouse fixture in conftest.py clears the Settings cache.
     from kino_constructor.persistence import load_disk_overrides, write_artefacts
 
     state = new_state("Topic")

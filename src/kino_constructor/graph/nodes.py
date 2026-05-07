@@ -59,4 +59,6 @@ def seo_node(state: GraphState) -> dict:
     package = run_seo(state.script)
     if state.script.approved_at is None:
         state.script.approved_at = datetime.utcnow()
+    # Phase.SEO is transient — there is no interrupt between assembly and
+    # done, so we go straight to DONE on success.
     return {"seo_package": package, "phase": Phase.DONE}

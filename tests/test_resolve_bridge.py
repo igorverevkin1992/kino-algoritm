@@ -37,7 +37,8 @@ def test_total_duration_uses_probe_values(sample_script, sample_manifest):
 
 
 def test_davinci_template_renders(tmp_path):
-    tmpl_path = Path(__file__).parent.parent / "templates" / "davinci_assemble.py.tmpl"
+    from kino_constructor.agents.assembler import _template_path
+    tmpl_path = _template_path()
     out = tmp_path / "assemble.py"
     render_davinci_script(
         template_path=tmpl_path,

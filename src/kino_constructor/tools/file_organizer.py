@@ -8,11 +8,14 @@ module only deals with bytes on disk.
 from __future__ import annotations
 
 import json
+import logging
 import shutil
 import subprocess
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".tiff"}
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm"}
@@ -41,6 +44,7 @@ def ffprobe(path: Path) -> dict[str, Any]:
     Returns empty dict if ffprobe is unavailable (e.g. in CI without ffmpeg).
     """
     if shutil.which("ffprobe") is None:
+        logger.debug("ffprobe not in PATH; skipping probe of %s", path)
         return {}
     try:
         out = subprocess.check_output(
@@ -48,14 +52,20 @@ def ffprobe(path: Path) -> dict[str, Any]:
                 "ffprobe", "-v", "error", "-print_format", "json",
                 "-show_format", "-show_streams", str(path),
             ],
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             timeout=20,
         )
-    except (subprocess.SubprocessError, OSError):
+    except subprocess.CalledProcessError as e:
+        stderr_tail = (e.stderr or b"").decode("utf-8", "replace")[-200:]
+        logger.warning("ffprobe non-zero exit on %s: %s", path, stderr_tail)
+        return {}
+    except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError) as e:
+        logger.warning("ffprobe error on %s: %s", path, e)
         return {}
     try:
         data = json.loads(out)
-    except json.JSONDecodeError:
+    except json.JSONDecodeError as e:
+        logger.warning("ffprobe returned invalid JSON for %s: %s", path, e)
         return {}
 
     fmt = data.get("format", {})
@@ -97,16 +107,31 @@ def rename_assets(
     """Rename files to sc{NN}_{type}_{seq}.{ext}.
 
     `mapping` items must include: original_path, scene_id, asset_type, sequence.
+
+    Raises:
+        ValueError: if two mapping entries resolve to the same target path
+            (would silently clobber).
+        FileExistsError: if the target already exists on disk and is not the
+            same file as the source.
     """
     moves: list[tuple[Path, Path]] = []
+    seen_targets: set[Path] = set()
     for rec in mapping:
         src = Path(rec["original_path"])
         scene_id = rec["scene_id"]
         # scene_id like "sc01" → keep as is
         new_name = f"{scene_id}_{rec['asset_type']}_{rec['sequence']:02d}{src.suffix.lower()}"
         dst = folder / new_name
+        if dst in seen_targets:
+            raise ValueError(
+                f"Duplicate target name from Organizer mapping: {dst}. "
+                f"Two assets cannot share scene_id+asset_type+sequence."
+            )
+        seen_targets.add(dst)
         moves.append((src, dst))
         if not dry_run and src != dst:
+            if dst.exists():
+                raise FileExistsError(f"Refusing to overwrite existing {dst}")
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(src), str(dst))
     return moves

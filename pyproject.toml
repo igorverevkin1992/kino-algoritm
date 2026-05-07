@@ -44,6 +44,9 @@ kino = "kino_constructor.cli:app"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+kino_constructor = ["templates/*.yaml", "templates/*.tmpl"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"

@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
@@ -122,7 +122,11 @@ class SEOPackage(BaseModel):
 # Top-level GraphState
 # ----------------------------------------------------------------------------
 
-def _merge_notes(current: str, incoming: str) -> str:
+def merge_notes(current: str, incoming: str) -> str:
+    """Public helper used by CLI when appending author notes between resumes.
+    LangGraph reducers via Annotated metadata only fire for TypedDict state;
+    this project uses a Pydantic BaseModel state, so merging is explicit.
+    """
     if not incoming:
         return current
     if not current:
@@ -144,7 +148,7 @@ class GraphState(BaseModel):
     timeline_output: TimelineOutput | None = None
     seo_package: SEOPackage | None = None
 
-    author_notes: Annotated[str, _merge_notes] = ""
+    author_notes: str = ""  # use merge_notes() helper to append
     error: str | None = None
 
     def episode_dir(self, root: Path) -> Path:

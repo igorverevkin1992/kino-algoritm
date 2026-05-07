@@ -1,7 +1,6 @@
 """Test the Assembler agent end-to-end (no LLM call: it doesn't use one for the build)."""
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from kino_constructor.agents.assembler import run_assembler
@@ -9,10 +8,7 @@ from kino_constructor.agents.assembler import run_assembler
 
 def test_assembler_writes_artefacts(tmp_path, sample_script, sample_manifest, monkeypatch):
     monkeypatch.setenv("KINO_PROJECTS_ROOT", str(tmp_path))
-    # Bust settings cache
-    from kino_constructor.config import get_settings
-    get_settings.cache_clear()  # type: ignore[attr-defined]
-
+    # autouse fixture in conftest.py clears the Settings cache.
     out = run_assembler(
         episode_id="ep-test-1",
         script=sample_script,

@@ -10,6 +10,7 @@ so file edits override MongoDB state.
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,8 @@ from kino_constructor.graph.state import (
     ScriptSchema,
     SEOPackage,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _episode_dir(episode_id: str) -> Path:
@@ -94,16 +97,16 @@ def load_disk_overrides(state: GraphState) -> dict[str, Any]:
             overrides["script"] = ScriptSchema.model_validate_json(
                 s.read_text(encoding="utf-8")
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("script.json override skipped (parse error): %s", exc)
 
     p = d / "prompts.json"
     if p.exists():
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
             overrides["prompts"] = [PromptBlock.model_validate(b) for b in data]
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("prompts.json override skipped (parse error): %s", exc)
 
     m = d / "manifest.json"
     if m.exists():
@@ -111,8 +114,8 @@ def load_disk_overrides(state: GraphState) -> dict[str, Any]:
             overrides["asset_manifest"] = AssetManifest.model_validate_json(
                 m.read_text(encoding="utf-8")
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("manifest.json override skipped (parse error): %s", exc)
 
     seo = d / "seo.json"
     if seo.exists():
@@ -120,7 +123,7 @@ def load_disk_overrides(state: GraphState) -> dict[str, Any]:
             overrides["seo_package"] = SEOPackage.model_validate_json(
                 seo.read_text(encoding="utf-8")
             )
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("seo.json override skipped (parse error): %s", exc)
 
     return overrides

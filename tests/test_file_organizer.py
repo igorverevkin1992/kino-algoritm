@@ -51,3 +51,34 @@ def test_rename_assets_actual(tmp_path):
     assert not src.exists()
     assert moves[0][1].name == "sc02_clip_03.mp4"
     assert moves[0][1].exists()
+
+
+def test_rename_collisions_raise(tmp_path):
+    """Two mapping entries → same target name must raise, not clobber."""
+    import pytest
+    a = tmp_path / "a.png"
+    b = tmp_path / "b.png"
+    a.write_bytes(b"A")
+    b.write_bytes(b"B")
+    mapping = [
+        {"original_path": str(a), "scene_id": "sc01", "asset_type": "still", "sequence": 1},
+        {"original_path": str(b), "scene_id": "sc01", "asset_type": "still", "sequence": 1},
+    ]
+    with pytest.raises(ValueError, match="Duplicate target name"):
+        rename_assets(tmp_path, mapping, dry_run=True)
+
+
+def test_rename_refuses_to_overwrite_existing(tmp_path):
+    import pytest
+    src = tmp_path / "raw.png"
+    existing = tmp_path / "sc01_still_01.png"
+    src.write_bytes(b"A")
+    existing.write_bytes(b"OLD")
+    with pytest.raises(FileExistsError):
+        rename_assets(
+            tmp_path,
+            [{"original_path": str(src), "scene_id": "sc01",
+              "asset_type": "still", "sequence": 1}],
+            dry_run=False,
+        )
+    assert existing.read_bytes() == b"OLD"  # untouched

@@ -7,8 +7,6 @@ Per TZ §3.1:
 """
 from __future__ import annotations
 
-from datetime import datetime
-
 from kino_constructor.agents._llm import screenwriter_llm
 from kino_constructor.agents._style import style_guide_summary
 from kino_constructor.graph.state import ScriptSchema
@@ -78,19 +76,14 @@ def run_screenwriter(
     topic: str, prior_episodes: list[str] | None = None
 ) -> ScriptSchema:
     llm = screenwriter_llm()
-    structured = llm.with_structured_output(ScriptSchema, method="json_mode")
+    # Both langchain-anthropic and langchain-google-genai default to
+    # method="json_schema" / function-calling — we let each pick its native default.
+    structured = llm.with_structured_output(ScriptSchema)
     msg = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": _user_prompt(topic, prior_episodes)},
     ]
     result: ScriptSchema = structured.invoke(msg)
-    # Stamp creation revision; approval timestamp is set by `kino approve`.
-    if result.approved_at is None:
-        result.approved_at = None
+    # approval timestamp is set when the author runs `kino approve`.
     result.revision = 0
     return result
-
-
-def mark_approved(script: ScriptSchema) -> ScriptSchema:
-    script.approved_at = datetime.utcnow()
-    return script
