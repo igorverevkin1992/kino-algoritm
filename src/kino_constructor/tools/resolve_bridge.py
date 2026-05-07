@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 from kino_constructor.graph.state import AssetManifest, ScriptSchema
@@ -22,9 +23,23 @@ DEFAULT_FRAMERATE = 25  # PAL; matches typical EU video-essay channels
 TIMEBASE = 25  # frames-per-second base
 
 
-def _seconds_to_rational(seconds: float, fps: int = TIMEBASE) -> str:
-    frames = max(1, round(seconds * fps))
+def _seconds_to_frames(seconds: float, fps: int = TIMEBASE) -> int:
+    return max(1, round(seconds * fps))
+
+
+def _frames_to_rational(frames: int, fps: int = TIMEBASE) -> str:
     return f"{frames}/{fps}s"
+
+
+def _seconds_to_rational(seconds: float, fps: int = TIMEBASE) -> str:
+    return _frames_to_rational(_seconds_to_frames(seconds, fps), fps)
+
+
+def _file_uri(path: str) -> str:
+    """RFC 3986 URI for a local file. Encodes spaces, Cyrillic, etc.
+    Preserves '/' so the path structure remains readable inside the FCPXML.
+    """
+    return "file://" + quote(path, safe="/:")
 
 
 def build_fcpxml(
@@ -59,59 +74,59 @@ def build_fcpxml(
         assets_by_scene.setdefault(entry.scene_id, []).append(entry)
 
     asset_id = 0
-    asset_refs: list[tuple[str, float, str]] = []  # (asset_id, dur, name)
+    asset_refs: list[tuple[str, int, str]] = []  # (asset_id, frame_count, name)
     for scene in script.scenes:
         scene_assets = assets_by_scene.get(scene.scene_id, [])
         for entry in sorted(scene_assets, key=lambda e: e.sequence):
             asset_id += 1
             aid = f"a{asset_id}"
-            dur = entry.duration_seconds or scene.duration_seconds
+            dur_seconds = entry.duration_seconds or scene.duration_seconds
+            dur_frames = _seconds_to_frames(dur_seconds, fps)
             ET.SubElement(
                 resources,
                 "asset",
                 attrib={
                     "id": aid,
                     "name": Path(entry.renamed_path).stem,
-                    "src": "file://" + entry.renamed_path,
+                    "src": _file_uri(entry.renamed_path),
                     "hasVideo": "1" if entry.asset_type != "audio" else "0",
                     "hasAudio": "1" if entry.asset_type in {"aroll", "audio", "clip"} else "0",
-                    "duration": _seconds_to_rational(dur, fps),
+                    "duration": _frames_to_rational(dur_frames, fps),
                     "format": fmt_id,
                 },
             )
-            asset_refs.append((aid, dur, Path(entry.renamed_path).stem))
+            asset_refs.append((aid, dur_frames, Path(entry.renamed_path).stem))
 
     library = ET.SubElement(fcpxml, "library")
     event = ET.SubElement(library, "event", attrib={"name": title})
     project = ET.SubElement(event, "project", attrib={"name": title})
+    total_frames = sum(f for _, f, _ in asset_refs) or 1
     sequence = ET.SubElement(
         project,
         "sequence",
         attrib={
             "format": fmt_id,
-            "duration": _seconds_to_rational(
-                sum(d for _, d, _ in asset_refs), fps
-            ),
+            "duration": _frames_to_rational(total_frames, fps),
             "tcStart": "0s",
             "tcFormat": "NDF",
         },
     )
     spine = ET.SubElement(sequence, "spine")
 
-    offset = 0.0
-    for aid, dur, name in asset_refs:
+    offset_frames = 0
+    for aid, dur_frames, name in asset_refs:
         ET.SubElement(
             spine,
             "asset-clip",
             attrib={
                 "ref": aid,
                 "name": name,
-                "offset": _seconds_to_rational(offset, fps),
-                "duration": _seconds_to_rational(dur, fps),
+                "offset": _frames_to_rational(offset_frames, fps) if offset_frames else "0s",
+                "duration": _frames_to_rational(dur_frames, fps),
                 "start": "0s",
             },
         )
-        offset += dur
+        offset_frames += dur_frames
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tree = ET.ElementTree(fcpxml)

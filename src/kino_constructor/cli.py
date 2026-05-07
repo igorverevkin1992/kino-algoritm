@@ -279,6 +279,12 @@ def feedback_cmd(
     with checkpointer() as cp:
         graph = build_graph(cp)
         state = _get_state(graph, episode_id)
+        if not state.prompts:
+            console.print(
+                f"[red]Error:[/red] Episode {episode_id} has no prompts yet "
+                f"(phase={state.phase.value}). Run [bold]kino approve --stage script[/bold] first."
+            )
+            raise typer.Exit(code=1)
         block = next((p for p in state.prompts if p.prompt_id == prompt_id), None)
         if block is None:
             console.print(

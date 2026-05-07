@@ -104,7 +104,15 @@ def load_disk_overrides(state: GraphState) -> dict[str, Any]:
     if p.exists():
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
-            overrides["prompts"] = [PromptBlock.model_validate(b) for b in data]
+            edited = [PromptBlock.model_validate(b) for b in data]
+            edited_ids = {b.prompt_id for b in edited}
+            kept = [b for b in state.prompts if b.prompt_id not in edited_ids]
+            if kept:
+                logger.info(
+                    "prompts.json: kept %d block(s) from state not present in disk file",
+                    len(kept),
+                )
+            overrides["prompts"] = edited + kept
         except Exception as exc:  # noqa: BLE001
             logger.warning("prompts.json override skipped (parse error): %s", exc)
 
