@@ -7,12 +7,16 @@ Per TZ §3.2:
 """
 from __future__ import annotations
 
+import logging
+
 from pydantic import BaseModel, Field
 
 from kino_constructor.agents._llm import prompter_llm
 from kino_constructor.agents._style import load_style_guide, style_guide_summary
 from kino_constructor.graph.state import PromptBlock, Scene, ScriptSchema
 from kino_constructor.memory.prompt_library import load_few_shot_examples
+
+logger = logging.getLogger(__name__)
 
 
 class PromptBatch(BaseModel):
@@ -108,12 +112,49 @@ def run_prompter(script: ScriptSchema) -> list[PromptBlock]:
     # Wrap list in PromptBatch container — providers require a single class.
     structured = llm.with_structured_output(PromptBatch)
     batch: PromptBatch = structured.invoke(messages)
-    blocks = batch.blocks
+    blocks = _validate_coverage(batch.blocks, visual_scenes)
 
     # Defensive: ensure forbidden vocabulary always appears in `negative`.
     for b in blocks:
         b.negative = _ensure_negative_terms(b.negative, required_neg)
     return blocks
+
+
+def _validate_coverage(
+    blocks: list[PromptBlock], visual_scenes: list[Scene]
+) -> list[PromptBlock]:
+    """Reject duplicate scene_ids; raise if any non-aroll scene is missing.
+
+    The Prompter's contract is exactly one block per visual scene. If the
+    LLM emits duplicates we keep only the first block per scene_id and log
+    a warning. If a scene is uncovered we fail loudly — Assembler would
+    otherwise produce a timeline with silent gaps.
+    """
+    expected = {s.scene_id for s in visual_scenes}
+    seen: set[str] = set()
+    deduped: list[PromptBlock] = []
+    for b in blocks:
+        if b.scene_id in seen:
+            logger.warning(
+                "Prompter emitted duplicate block for %s — keeping first occurrence.",
+                b.scene_id,
+            )
+            continue
+        if b.scene_id not in expected:
+            logger.warning(
+                "Prompter emitted block for unknown scene_id %s — discarding.",
+                b.scene_id,
+            )
+            continue
+        seen.add(b.scene_id)
+        deduped.append(b)
+    missing = expected - seen
+    if missing:
+        raise RuntimeError(
+            f"Prompter did not return blocks for visual scenes: {sorted(missing)}. "
+            f"Re-run `kino approve --stage script` to retry."
+        )
+    return deduped
 
 
 def render_prompts_markdown(

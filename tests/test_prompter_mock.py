@@ -9,6 +9,7 @@ from kino_constructor.agents import prompter as prompter_mod
 from kino_constructor.agents.prompter import (
     PromptBatch,
     _ensure_negative_terms,
+    _validate_coverage,
     render_prompts_markdown,
     run_prompter,
 )
@@ -144,6 +145,59 @@ def test_render_prompts_markdown(sample_script):
     assert "sc01" in md
     assert "constructivist portrait" in md
     assert "neon, watermark" in md
+
+
+def _block(scene_id: str) -> PromptBlock:
+    return PromptBlock(
+        scene_id=scene_id, visual_type="still",
+        positive="constructivist composition tungsten 3200K",
+        negative="neon, watermark", aspect_ratio="16:9",
+        suggested_model="FLUX.1 [pro]", iterations_recommended=4,
+    )
+
+
+def test_validate_coverage_passes_complete_set():
+    scenes = [
+        Scene(scene_id=f"sc{i:02d}", scene_number=i, duration_seconds=8.0,
+              section="hook" if i == 1 else "proof_of_work",
+              audio="VO", visual_intent="X", visual_type="still")
+        for i in range(1, 4)
+    ]
+    blocks = [_block(s.scene_id) for s in scenes]
+    out = _validate_coverage(blocks, scenes)
+    assert [b.scene_id for b in out] == ["sc01", "sc02", "sc03"]
+
+
+def test_validate_coverage_dedupes_duplicate_scene_ids():
+    scenes = [
+        Scene(scene_id="sc01", scene_number=1, duration_seconds=8.0,
+              section="hook", audio="VO", visual_intent="X", visual_type="still"),
+    ]
+    blocks = [_block("sc01"), _block("sc01")]
+    out = _validate_coverage(blocks, scenes)
+    assert len(out) == 1
+
+
+def test_validate_coverage_drops_unknown_scene_id():
+    scenes = [
+        Scene(scene_id="sc01", scene_number=1, duration_seconds=8.0,
+              section="hook", audio="VO", visual_intent="X", visual_type="still"),
+    ]
+    blocks = [_block("sc01"), _block("sc99")]
+    out = _validate_coverage(blocks, scenes)
+    assert {b.scene_id for b in out} == {"sc01"}
+
+
+def test_validate_coverage_raises_on_missing_scene():
+    scenes = [
+        Scene(scene_id=f"sc{i:02d}", scene_number=i, duration_seconds=8.0,
+              section="hook" if i == 1 else "proof_of_work",
+              audio="VO", visual_intent="X", visual_type="still")
+        for i in range(1, 4)
+    ]
+    blocks = [_block("sc01"), _block("sc02")]
+    with pytest.raises(RuntimeError, match=r"sc03"):
+        _validate_coverage(blocks, scenes)
 
 
 def test_render_prompts_markdown_handles_orphan_block(sample_script):

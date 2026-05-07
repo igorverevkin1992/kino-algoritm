@@ -54,8 +54,11 @@ def _env(key: str, default: str | None = None, *, required: bool = False) -> str
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings(
+        # GEMINI is optional — `invoke_screenwriter_with_fallback` falls back
+        # to Claude when the key is missing. ANTHROPIC powers prompter,
+        # organizer, seo (and screenwriter fallback) so it's mandatory.
         gemini_api_key=_env("GEMINI_API_KEY"),
-        anthropic_api_key=_env("ANTHROPIC_API_KEY"),
+        anthropic_api_key=_env("ANTHROPIC_API_KEY", required=True),
         screenwriter_model=_env("SCREENWRITER_MODEL", "gemini-2.5-pro"),
         screenwriter_fallback_model=_env("SCREENWRITER_FALLBACK_MODEL", "claude-opus-4-7"),
         prompter_model=_env("PROMPTER_MODEL", "claude-sonnet-4-6"),
