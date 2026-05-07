@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 from kino_constructor.agents._llm import organizer_llm
+from kino_constructor.agents._response import parse_json_or_raise
 from kino_constructor.graph.state import AssetEntry, AssetManifest, ScriptSchema
 from kino_constructor.tools.file_organizer import rename_assets, scan_folder
 
@@ -85,13 +86,16 @@ def run_organizer(media_folder: Path, script: ScriptSchema) -> AssetManifest:
             {"role": "user", "content": _build_user_prompt(records, script)},
         ]
     )
-    raw = response.content if hasattr(response, "content") else str(response)
-    try:
-        decoded = json.loads(raw if isinstance(raw, str) else raw[0]["text"])
-    except (json.JSONDecodeError, KeyError, TypeError) as exc:
-        raise RuntimeError(f"Organizer returned non-JSON: {raw[:200]}") from exc
-
-    mapping = decoded.get("assets", [])
+    decoded = parse_json_or_raise(
+        response.content if hasattr(response, "content") else response,
+        "Organizer",
+    )
+    if isinstance(decoded, list):
+        mapping = decoded
+    elif isinstance(decoded, dict):
+        mapping = decoded.get("assets", [])
+    else:
+        raise RuntimeError(f"Organizer returned unexpected JSON type: {type(decoded)}")
 
     # Merge LLM mapping with ffprobe metadata to build AssetEntries.
     by_path = {r["original_path"]: r for r in records}

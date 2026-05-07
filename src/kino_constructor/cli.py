@@ -11,7 +11,7 @@ Commands:
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +50,7 @@ def _persist_episode_index(state: GraphState) -> None:
             "$set": {
                 "topic": state.topic,
                 "phase": state.phase.value,
-                "updated_at": datetime.utcnow(),
+                "updated_at": datetime.now(timezone.utc),
                 "title": state.script.title if state.script else None,
             },
             "$setOnInsert": {"created_at": state.created_at},
@@ -81,6 +81,12 @@ def new_cmd(
     """Create a new episode: runs Screenwriter, then pauses for approval."""
     ensure_indexes()
     initial = new_state(topic, episode_id=episode_id)
+    if episodes().find_one({"episode_id": initial.episode_id}, {"_id": 1}):
+        console.print(
+            f"[red]Error:[/red] Episode {initial.episode_id} already exists. "
+            f"Use [bold]kino resume --episode {initial.episode_id}[/bold] instead."
+        )
+        raise typer.Exit(code=2)
     cfg = _config(initial.episode_id)
 
     with checkpointer() as cp:
@@ -110,9 +116,16 @@ def new_cmd(
 @app.command("approve")
 def approve_cmd(
     episode_id: str = typer.Option(..., "--episode"),
-    stage: str = typer.Option(..., "--stage", help="script | assets"),
+    stage: str = typer.Option(
+        ...,
+        "--stage",
+        help=(
+            "'script' unblocks Prompter and pauses again at MANUAL_WORK; "
+            "'assets' unblocks Organizer→Assembler→SEO and runs to END."
+        ),
+    ),
 ):
-    """Approve the current interrupt and advance the graph one stage."""
+    """Approve the current interrupt and resume until the next pause (or END for stage=assets)."""
     ensure_indexes()
     if stage not in {"script", "assets"}:
         raise typer.BadParameter("stage must be 'script' or 'assets'")
@@ -165,6 +178,17 @@ def resume_cmd(
     with checkpointer() as cp:
         graph = build_graph(cp)
         state = _get_state(graph, episode_id)
+
+        if (
+            state.phase == Phase.MANUAL_WORK
+            and media is None
+            and not state.media_folder
+        ):
+            console.print(
+                f"[red]Error:[/red] Episode {episode_id} is in MANUAL_WORK and "
+                f"requires --media <path> on the first resume."
+            )
+            raise typer.Exit(code=2)
 
         update: dict[str, Any] = {}
         if media is not None:

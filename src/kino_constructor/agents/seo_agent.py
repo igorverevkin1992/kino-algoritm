@@ -7,10 +7,10 @@ Per TZ §3.5:
 """
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from kino_constructor.agents._llm import seo_llm
+from kino_constructor.agents._response import parse_json_or_raise
 from kino_constructor.graph.state import ScriptSchema, SEOPackage
 
 SYSTEM_PROMPT = """\
@@ -77,14 +77,9 @@ def run_seo(script: ScriptSchema) -> SEOPackage:
             {"role": "user", "content": _user_prompt(script)},
         ]
     )
-    raw = response.content if hasattr(response, "content") else str(response)
-    text = raw if isinstance(raw, str) else "".join(
-        b.get("text", "") for b in raw if isinstance(b, dict)
+    data = parse_json_or_raise(
+        response.content if hasattr(response, "content") else response,
+        "SEO",
     )
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(f"SEO agent returned non-JSON: {text[:200]}") from exc
-
     data["chapters"] = _coerce_chapters(data.get("chapters"))
     return SEOPackage(**data)

@@ -1,7 +1,7 @@
 """Pydantic schemas — single source of truth for inter-agent contracts."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Literal
@@ -45,7 +45,7 @@ class ScriptSchema(BaseModel):
     logline: str = Field(max_length=300)
     target_word_count: int = Field(ge=1000, le=2000)
     actual_word_count: int
-    scenes: list[Scene] = Field(min_length=4)
+    scenes: list[Scene] = Field(min_length=8)
     approved_at: datetime | None = None
     revision: int = 0
 
@@ -63,7 +63,6 @@ class PromptBlock(BaseModel):
     aspect_ratio: str = "16:9"
     suggested_model: str = "FLUX.1 [pro]"
     iterations_recommended: int = Field(default=4, ge=1, le=16)
-    feedback_used_as_is: bool | None = None  # set later by `kino feedback`
 
 
 # ----------------------------------------------------------------------------
@@ -139,7 +138,9 @@ class GraphState(BaseModel):
     episode_id: str
     topic: str
     phase: Phase = Phase.INIT
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
 
     script: ScriptSchema | None = None
     prompts: list[PromptBlock] = Field(default_factory=list)

@@ -1,7 +1,7 @@
 """Prompt Library — successful prompts retained for few-shot learning."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from kino_constructor.graph.state import PromptBlock
@@ -29,7 +29,7 @@ def save_prompt_outcome(
                 "suggested_model": block.suggested_model,
                 "used_as_is": used_as_is,
                 "edited_version": edited_version,
-                "scored_at": datetime.utcnow(),
+                "scored_at": datetime.now(timezone.utc),
             }
         },
         upsert=True,

@@ -1,7 +1,7 @@
 """Character Vault — repository of recurring characters with reference images."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from kino_constructor.memory.mongo import character_vault
@@ -13,6 +13,7 @@ def upsert_character(
     reference_paths: list[str],
     tags: list[str] | None = None,
 ) -> None:
+    now = datetime.now(timezone.utc)
     character_vault().update_one(
         {"name": name},
         {
@@ -20,9 +21,9 @@ def upsert_character(
                 "description": description,
                 "reference_paths": reference_paths,
                 "tags": tags or [],
-                "updated_at": datetime.utcnow(),
+                "updated_at": now,
             },
-            "$setOnInsert": {"created_at": datetime.utcnow()},
+            "$setOnInsert": {"created_at": now},
         },
         upsert=True,
     )

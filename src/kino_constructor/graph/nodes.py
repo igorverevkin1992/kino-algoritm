@@ -5,7 +5,7 @@ The interrupt points are wired in `builder.py`.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from kino_constructor.agents.assembler import run_assembler
@@ -58,7 +58,7 @@ def seo_node(state: GraphState) -> dict:
         raise RuntimeError("SEO node requires the approved script.")
     package = run_seo(state.script)
     if state.script.approved_at is None:
-        state.script.approved_at = datetime.utcnow()
+        state.script.approved_at = datetime.now(timezone.utc)
     # Phase.SEO is transient — there is no interrupt between assembly and
     # done, so we go straight to DONE on success.
     return {"seo_package": package, "phase": Phase.DONE}

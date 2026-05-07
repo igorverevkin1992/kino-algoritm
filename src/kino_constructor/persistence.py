@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -75,7 +75,7 @@ def write_artefacts(state: GraphState) -> None:
                 "episode_id": state.episode_id,
                 "topic": state.topic,
                 "phase": state.phase.value,
-                "saved_at": datetime.utcnow().isoformat(timespec="seconds") + "Z",
+                "saved_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             },
             indent=2,
             ensure_ascii=False,

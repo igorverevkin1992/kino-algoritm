@@ -7,7 +7,7 @@ Per TZ §3.4:
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from importlib.resources import as_file, files
 from pathlib import Path
 
@@ -68,7 +68,7 @@ def run_assembler(
         media_folder=Path(manifest.media_folder),
         clip_names_in_order=ordered_names,
         output_path=out_dir / "assemble_in_resolve.py",
-        generated_at=datetime.utcnow().isoformat(timespec="seconds") + "Z",
+        generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
 
     return TimelineOutput(
