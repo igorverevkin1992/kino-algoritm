@@ -1,0 +1,86 @@
+# Global Style Guide — KINO-CONSTRUCTOR v2.0
+# Конструктивистский стиль (Эйзенштейн, Родченко).
+# Используется Prompter и Screenwriter как единый источник истины.
+
+name: "Constructivist B2B Video Essay"
+version: "1.0"
+
+cinematography:
+  editing: "Hard cuts (Eisenstein montage), no fades except deliberate"
+  composition: "Rule of thirds + dutch angle accents, geometric blocks"
+  camera: "Locked-off tripod or precise dolly; no handheld"
+  pacing:
+    hook_seconds: 6
+    avg_shot_seconds: 4
+    max_shot_seconds: 12
+
+palette:
+  base:
+    - "industrial gray (#3A3A3D)"
+    - "off-white (#E8E6E1)"
+    - "matte black (#0E0E10)"
+  accent:
+    - "pure red (#C8102E)"
+  forbidden:
+    - "neon"
+    - "pastel"
+    - "gradient skies"
+
+lighting:
+  key: "tungsten 3200K, hard light, gobo projection"
+  fill: "negative fill (black flag) on shadow side"
+  contrast: "chiaroscuro, ratio 1:8"
+
+vocabulary:
+  positive:
+    - "chiaroscuro"
+    - "tungsten 3200K"
+    - "dutch angle"
+    - "industrial gray palette"
+    - "pure red accents"
+    - "gobo projection"
+    - "negative fill"
+    - "hard rim light"
+    - "constructivist composition"
+    - "geometric overlay"
+    - "halftone print texture"
+    - "agitprop poster aesthetic"
+  negative:
+    - "neon"
+    - "cyberpunk"
+    - "plastic skin"
+    - "glossy"
+    - "HDR glow"
+    - "lens flare"
+    - "anime"
+    - "watermark"
+    - "stock photo"
+    - "cartoon"
+    - "pastel"
+    - "blurry"
+
+typography:
+  family: "Bold geometric sans (Druk, Industry, or similar)"
+  treatment: "All-caps slogans, red block underlines, asymmetric placement"
+
+audio:
+  voiceover: "Dry, declarative, low-mid register"
+  music: "Minimal industrial percussion, no melodic loops"
+  sfx: "Mechanical (typewriter, projector, shutter)"
+
+structure:
+  hook_pct: 10        # 10% — демонстрация результата
+  proof_of_work_pct: 90 # 90% — процесс создания
+  target_word_count: [1300, 1500]
+  format: "StudioBinder two-column AV script"
+
+openart:
+  preferred_models:
+    - "FLUX.1 [pro]"
+    - "SDXL Lightning"
+  aspect_ratios:
+    primary: "16:9"
+    insert: "1:1"
+  iteration_note: |
+    Author may run 4-8 generations per prompt and pick the best.
+    Prompter must produce prompts robust to model variation.
